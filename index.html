@@ -3834,7 +3834,7 @@
   <div class="gate-box">
     <div id="gate-loading" class="gate-sub">Comprobando sesión…</div>
     <div id="gate-forms" style="display:none">
-      <div class="gate-sub" id="gate-sub-text">Para entrar a Intercambios necesitas un usuario. Pídelo en el grupo de WhatsApp.</div>
+      <div class="gate-sub" id="gate-sub-text">Para entrar a Intercambios necesitas un usuario. Créalo gratis o pídelo en el grupo de WhatsApp.</div>
       <div id="gate-error" class="gate-error"></div>
 
       <div id="gate-login-view">
@@ -5080,7 +5080,7 @@ function gateShow(which, msg) {
   document.getElementById('gate-loading').style.display = which === 'loading' ? 'block' : 'none';
   document.getElementById('gate-forms').style.display = which === 'forms' ? 'block' : 'none';
   const crear = document.getElementById('gate-crear-btn');
-  if (crear) crear.style.display = 'none';   // registro propio desactivado: los usuarios se piden por el grupo de WhatsApp (para reactivarlo: which === 'forms' ? '' : 'none')
+  if (crear) crear.style.display = which === 'forms' ? '' : 'none';
   gateError(msg || '');
 }
 // Registro: cada persona crea su propio usuario. Se guarda igual que los que crea el administrador
@@ -5091,7 +5091,7 @@ function gateToggleRegistro() {
   const abrir = reg.style.display !== 'block';
   reg.style.display = abrir ? 'block' : 'none';
   login.style.display = abrir ? 'none' : 'block';
-  document.getElementById('gate-sub-text').textContent = abrir ? 'Creá tu usuario gratis' : '';
+  document.getElementById('gate-sub-text').textContent = abrir ? 'Crea tu usuario gratis' : 'Para entrar a Intercambios necesitas un usuario. Créalo gratis o pídelo en el grupo de WhatsApp.';
   document.querySelector('#gate-crear-btn span').textContent = abrir ? 'Ya tengo usuario' : 'Crear usuario nuevo';
   gateError('');
   if (abrir) {
@@ -18219,7 +18219,7 @@ async function codigosRegEnviar() {
     if (delJuego.some(f => codigoNorm(f[campo]) === cod)) { codigosRegError('Ese código ya está registrado.'); return; }
     const nickNorm = gateNormUser(nick);
     if (delJuego.some(f => gateNormUser((juego === 'pocket' && f.nickPocket) ? f.nickPocket : f.usuario) === nickNorm)) { codigosRegError('Ese nick ya está en la lista. Elige otro.'); return; }
-    if (dev && delJuego.some(f => f.dev === dev)) { codigosRegError('Ya registraste un código de este juego desde este dispositivo. Quita el anterior en la lista (🗑) para poner otro.'); return; }
+    if (dev && delJuego.some(f => f.dev === dev)) { codigosRegError('Ya registraste un código de este juego desde este dispositivo. Si necesitas cambiarlo, pídelo en el grupo de WhatsApp.'); return; }
     await col.add({
       usuario: nick, nickPocket: juego === 'pocket' ? nick : '', equipoGo: equipo, pais: '',
       codigoGo: juego === 'go' ? cod : '', codigoPocket: juego === 'pocket' ? cod : '',
@@ -18298,7 +18298,7 @@ async function codigosCargar() {
     const dev = codigosDevId();
     const esMio = (s && s.id === f.id) || (f.dev && dev && f.dev === dev);
     const mio = esMio ? ' mio' : '';
-    const puedeQuitar = esMio || torneoAdminPorSesion();
+    const puedeQuitar = torneoAdminPorSesion();   // solo el administrador quita registros (así lo piden las reglas de Firestore)
     return '<div class="codigo-fila' + mio + '">' + ficha +
       '<span class="cf-nick" title="' + nick + '">' + nick + '</span>' +
       '<span class="cf-cod">' + codigoFormat(cod) + '</span>' +
