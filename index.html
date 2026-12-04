@@ -3416,6 +3416,16 @@
   #admin-key-wrap.open .admin-pass-input { width: 160px; padding: 5px 14px; opacity: 1; pointer-events: auto; border-color: rgba(255,255,255,0.3); background: rgba(0,0,0,0.4); }
   #admin-key-wrap.open .admin-pass-input.wrong { border-color: #e53935; animation: adminShake 0.4s; }
   @media (max-width: 600px) { #admin-key-wrap.open .admin-pass-input { width: 120px; padding: 5px 12px; } }
+  /* Registro de nick y código en Códigos */
+  .cod-reg { max-width: 420px; margin: 0 auto 16px; background: var(--dark-card); border: 1px solid rgba(255,138,31,0.3); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .cod-reg-title { font-weight: 800; color: var(--yellow); text-align: center; }
+  .cod-reg-input { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35); color: #fff; font: inherit; font-size: 0.95rem; outline: none; }
+  .cod-reg-input:focus { border-color: var(--yellow); }
+  .cod-reg-error { color: #ff7b72; font-size: 0.85rem; line-height: 1.4; text-align: center; }
+  .cod-reg-btns { display: flex; gap: 8px; justify-content: center; }
+  .cod-reg-nota { color: var(--muted); font-size: 0.75rem; text-align: center; line-height: 1.4; }
+  .codigo-fila .cf-quitar { flex-shrink: 0; padding: 4px 8px; font-size: 0.8rem; line-height: 1.2; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; cursor: pointer; }
+  .codigo-fila .cf-quitar:hover { background: #c0392b; }
   /* Usuarios (Datos) */
   .usuarios-list {
     max-height: 280px;
@@ -4079,7 +4089,8 @@
         <button class="btn datos-only-data" id="btn-probar-fuentes" style="background:#3A3F4B;color:#fff;display:none" onclick="abrirProbarFuentes()" title="Comprueba qué datos trae una página (PokéBase, OP.GG u otra) antes de usarla como fuente">🧪 Probar fuentes</button>
         <button class="btn datos-only-data" id="btn-desc-auto" style="background:#3A3F4B;color:#fff;display:none" onclick="completarDescripcionesTcg()" title="Agrega la habilidad y los ataques que les falten a las cartas ya guardadas (y el efecto de las de Entrenador)">📝 Completar habilidad y ataques</button>
         <button class="btn datos-only-data" style="background:#3A3F4B;color:#fff" onclick="openListaGif()" title="Qué sprites (SVG, GIF, PNG o WebP) faltan por subir a la carpeta sprites-animados">📋 Lista de sprites</button>
-        <button class="btn" style="background:#e67e22;color:#fff" onclick="openUsuariosModal()">➕ Crear usuario</button>
+        <!-- «Crear usuario» desactivado: Datos → Usuarios es solo de consulta (visitas y estado). Para reactivarlo, quita este comentario:
+        <button class="btn" style="background:#e67e22;color:#fff" onclick="openUsuariosModal()">➕ Crear usuario</button> -->
         <button class="btn btn-danger" id="btn-borrar-vacios" onclick="borrarVaciosModoActual()">🗑️ Borrar vacíos</button>
         <button class="btn btn-primary datos-only-data" onclick="saveAllData()">💾 Guardar cambios</button>
         <button class="btn btn-danger" onclick="lockDatos()">🔒 Bloquear</button>
@@ -4316,6 +4327,24 @@
       <div class="action-bar">
         <button type="button" class="btn btn-pixel-amarillo btn-contorno" onclick="codigosVolver()">Cambiar juego</button>
         <button type="button" class="btn btn-pixel-amarillo btn-contorno" id="codigos-sync" style="display:none" onclick="codigosSincronizar()">Sincronizar usuarios</button>
+        <button type="button" class="btn btn-pixel-amarillo btn-contorno" id="codigos-reg-btn" onclick="codigosRegToggle()">➕ Registrar mi código</button>
+      </div>
+      <div id="codigos-reg" class="cod-reg" style="display:none">
+        <div class="cod-reg-title" id="codigos-reg-title"></div>
+        <input id="codigos-reg-nick" class="cod-reg-input" type="text" maxlength="24" placeholder="Tu nick" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input id="codigos-reg-code" class="cod-reg-input" type="text" inputmode="numeric" placeholder="Código de amigo" autocomplete="off" oninput="codigosRegFormatear()" onkeydown="if(event.key==='Enter') codigosRegEnviar()">
+        <select id="codigos-reg-equipo" class="cod-reg-input" style="display:none">
+          <option value="">Equipo (opcional)</option>
+          <option value="valor">Valor</option>
+          <option value="sabiduria">Sabiduría</option>
+          <option value="instinto">Instinto</option>
+        </select>
+        <div id="codigos-reg-error" class="cod-reg-error" style="display:none"></div>
+        <div class="cod-reg-btns">
+          <button type="button" class="btn btn-primary" id="codigos-reg-enviar" onclick="codigosRegEnviar()">Registrar</button>
+          <button type="button" class="btn" onclick="codigosRegToggle(false)">Cancelar</button>
+        </div>
+        <div class="cod-reg-nota">Tu nick y tu código se verán en la lista, para que todos puedan agregarte.</div>
       </div>
       <div id="codigos-aviso" class="codigos-aviso" style="display:none"></div>
       <div id="codigos-lista" class="codigos-lista"></div>
@@ -15265,7 +15294,7 @@ function renderUsuarios() {
       : '';
   }
   if (!lista.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="u-empty">${usuariosCache.length ? 'Ningún usuario coincide con la búsqueda.' : 'Todavía no hay usuarios. Crea el primero con «➕ Crear usuario».'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="u-empty">${usuariosCache.length ? 'Ningún usuario coincide con la búsqueda.' : 'Todavía no hay usuarios registrados.'}</td></tr>`;
     return;
   }
   tbody.innerHTML = lista.map((u, i) => {
@@ -18102,7 +18131,7 @@ function codigosEnter(reset) {
   }
   document.getElementById('codigos-game-select').style.display = codigosGame ? 'none' : 'block';
   document.getElementById('codigos-juego-wrap').style.display = codigosGame ? 'block' : 'none';
-  if (codigosGame) codigosCargar();
+  if (codigosGame) { codigosRegPrepararJuego(); codigosCargar(); } else codigosRegToggle(false);
 }
 function codigosElegirJuego(j) { codigosGame = j; codigosEnter(false); }
 function codigosVolver() { codigosGame = null; codigosEnter(false); }
@@ -18127,6 +18156,97 @@ async function codigosSincronizar() {
     showToast(ok === snap.size ? '✅ ' + ok + ' usuarios sincronizados' : '⚠️ Se sincronizaron ' + ok + ' de ' + snap.size + '. Revisa las reglas de «' + CODIGOS_COL + '».', ok !== snap.size);
     codigosCargar();
   } catch (e) { console.error(e); showToast('❌ No se pudo sincronizar.', true); }
+}
+
+// ── Registro público: cada persona deja su nick y su código de amigo del juego elegido ──
+// Se guarda en la misma colección que muestra la lista (sin usuario ni contraseña).
+// «dev» es un identificador anónimo de este dispositivo: sirve para que cada uno pueda quitar su propio registro.
+function codigosDevId() {
+  try {
+    let d = localStorage.getItem('codigos_dev');
+    if (!d) { const a = new Uint8Array(8); crypto.getRandomValues(a); d = Array.from(a).map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('codigos_dev', d); }
+    return d;
+  } catch (e) { return ''; }
+}
+function codigosRegError(msg) {
+  const e = document.getElementById('codigos-reg-error');
+  e.textContent = msg || '';
+  e.style.display = msg ? 'block' : 'none';
+}
+function codigosRegToggle(abrir) {
+  const box = document.getElementById('codigos-reg');
+  if (!box) return;
+  const mostrar = abrir === undefined ? box.style.display === 'none' : !!abrir;
+  box.style.display = mostrar ? 'flex' : 'none';
+  codigosRegError('');
+  if (mostrar) { codigosRegPrepararJuego(); document.getElementById('codigos-reg-nick').focus(); }
+}
+function codigosRegPrepararJuego() {
+  if (!codigosGame) return;
+  const go = codigosGame === 'go';
+  document.getElementById('codigos-reg-title').textContent = go ? 'Registrar mi código de Pokémon GO' : 'Registrar mi código de TCG Pocket';
+  const code = document.getElementById('codigos-reg-code');
+  code.placeholder = go ? 'Código de amigo (12 dígitos)' : 'Código de amigo (16 dígitos)';
+  code.value = '';
+  document.getElementById('codigos-reg-equipo').style.display = go ? '' : 'none';
+  document.getElementById('codigos-reg-equipo').value = '';
+  codigosRegError('');
+}
+function codigosRegFormatear() {
+  const el = document.getElementById('codigos-reg-code');
+  const max = CODIGO_DIGITOS[codigosGame] || 16;
+  el.value = codigoFormat(codigoNorm(el.value).slice(0, max));
+}
+async function codigosRegEnviar() {
+  const juego = codigosGame;
+  if (!juego) return;
+  codigosRegError('');
+  const nick = document.getElementById('codigos-reg-nick').value.replace(/\s+/g, ' ').trim();
+  const cod = codigoNorm(document.getElementById('codigos-reg-code').value);
+  const equipo = juego === 'go' ? document.getElementById('codigos-reg-equipo').value : '';
+  if (!/^[\p{L}\p{N} ._\-]{2,24}$/u.test(nick)) { codigosRegError('El nick debe tener de 2 a 24 caracteres (letras, números, espacio, punto, guion o guion bajo).'); return; }
+  if (!cod) { codigosRegError('Escribe tu código de amigo.'); return; }
+  if (!codigoValido(cod, juego)) { codigosRegError(String(codigoMsgInvalido(cod, juego)).replace(/^⚠️\s*/, '')); return; }
+  if (!window._fbDb) { codigosRegError('Todavía no se conectó. Espera un momento e inténtalo de nuevo.'); return; }
+  const btn = document.getElementById('codigos-reg-enviar');
+  btn.disabled = true;
+  try {
+    const col = window._fbDb.collection(CODIGOS_COL);
+    const snap = await col.get();
+    const campo = juego === 'go' ? 'codigoGo' : 'codigoPocket';
+    const dev = codigosDevId();
+    const delJuego = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(f => codigoNorm(f[campo]));
+    if (delJuego.some(f => codigoNorm(f[campo]) === cod)) { codigosRegError('Ese código ya está registrado.'); return; }
+    const nickNorm = gateNormUser(nick);
+    if (delJuego.some(f => gateNormUser((juego === 'pocket' && f.nickPocket) ? f.nickPocket : f.usuario) === nickNorm)) { codigosRegError('Ese nick ya está en la lista. Elige otro.'); return; }
+    if (dev && delJuego.some(f => f.dev === dev)) { codigosRegError('Ya registraste un código de este juego desde este dispositivo. Quita el anterior en la lista (🗑) para poner otro.'); return; }
+    await col.add({
+      usuario: nick, nickPocket: juego === 'pocket' ? nick : '', equipoGo: equipo, pais: '',
+      codigoGo: juego === 'go' ? cod : '', codigoPocket: juego === 'pocket' ? cod : '',
+      origen: 'registro', dev, creado: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    codigosRegToggle(false);
+    showToast('✅ Código registrado');
+    codigosCargar();
+  } catch (e) {
+    console.error('Registro de código:', e);
+    if (e && e.code === 'permission-denied') codigosRegError('No se pudo registrar: faltan permisos en las reglas de Firestore para «' + CODIGOS_COL + '». Avisa al administrador.');
+    else codigosRegError('No se pudo registrar' + (e && e.code ? ' (' + e.code + ')' : '') + '. Revisa tu internet.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function codigosQuitar(id) {
+  if (!id || !window._fbDb) return;
+  if (!confirm('¿Quitar este registro de la lista?')) return;
+  try {
+    await window._fbDb.collection(CODIGOS_COL).doc(id).delete();
+    showToast('🗑️ Registro quitado');
+  } catch (e) {
+    console.error(e);
+    showToast(e && e.code === 'permission-denied' ? '⚠️ Sin permiso para quitarlo. Avisa al administrador.' : '❌ No se pudo quitar.', true);
+  }
+  codigosCargar();
 }
 
 async function codigosCargar() {
@@ -18159,7 +18279,7 @@ async function codigosCargar() {
   if (!filas.length) {
     aviso.textContent = (s && s.tipo === 'admin')
       ? 'Todavía no hay códigos publicados. Cárgalos desde Datos → Usuarios, o pulsa «Sincronizar usuarios».'
-      : 'Todavía no hay códigos cargados.';
+      : 'Todavía no hay códigos cargados. ¡Sé el primero en registrar el tuyo!';
     return;
   }
   aviso.style.display = 'none';
@@ -18175,11 +18295,15 @@ async function codigosCargar() {
     } else {
       ficha = '';
     }
-    const mio = s && s.id === f.id ? ' mio' : '';
+    const dev = codigosDevId();
+    const esMio = (s && s.id === f.id) || (f.dev && dev && f.dev === dev);
+    const mio = esMio ? ' mio' : '';
+    const puedeQuitar = esMio || torneoAdminPorSesion();
     return '<div class="codigo-fila' + mio + '">' + ficha +
       '<span class="cf-nick" title="' + nick + '">' + nick + '</span>' +
       '<span class="cf-cod">' + codigoFormat(cod) + '</span>' +
-      '<button type="button" class="btn btn-pixel-amarillo btn-contorno cf-copiar" onclick="copiarCodigoEntrenador(\'' + cod + '\')">Copiar</button></div>';
+      '<button type="button" class="btn btn-pixel-amarillo btn-contorno cf-copiar" onclick="copiarCodigoEntrenador(\'' + cod + '\')">Copiar</button>' +
+      (puedeQuitar ? '<button type="button" class="cf-quitar" title="Quitar de la lista" onclick="codigosQuitar(\'' + f.id + '\')">🗑</button>' : '') + '</div>';
   }).join('');
 }
 (function () {
