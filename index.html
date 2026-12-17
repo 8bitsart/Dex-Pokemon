@@ -3824,6 +3824,31 @@
     header .header-tagline { font-size: 12px; max-width: 300px; }
   }
 </style>
+<style id="tipos-pokemon">
+  /* Tipos bajo el nombre (Consulta) */
+  .pokemon-tipos { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:10px 0 2px; }
+  .tipo-pill { display:inline-flex; align-items:center; gap:7px; background:#2b2e42; border:1px solid rgba(255,255,255,0.10); border-radius:8px; padding:3px 12px 3px 4px; color:#fff; font-weight:800; font-size:0.78rem; letter-spacing:0.06em; text-transform:uppercase; line-height:1; white-space:nowrap; }
+  .tipo-pill img { width:24px; height:24px; object-fit:contain; flex-shrink:0; }
+  /* Selector en Datos */
+  td.tipos-td { min-width:150px; }
+  .tipos-btn { display:flex; flex-wrap:wrap; align-items:center; gap:4px; width:100%; min-height:34px; padding:3px 24px 3px 4px; position:relative; text-align:left; cursor:pointer; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.15); border-radius:8px; color:var(--text); font-family:inherit; }
+  .tipos-btn:hover { border-color:var(--yellow); }
+  .tipos-btn .tipo-pill { font-size:0.62rem; padding:2px 8px 2px 3px; gap:5px; }
+  .tipos-btn .tipo-pill img { width:18px; height:18px; }
+  .tipos-vacio { color:var(--muted); font-size:0.78rem; padding-left:6px; }
+  .tipos-caret { position:absolute; right:8px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:0.8rem; pointer-events:none; }
+  .tipos-pop { position:fixed; z-index:99999; width:300px; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow:auto; background:var(--dark-card); border:1px solid rgba(255,255,255,0.18); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,0.6); padding:8px; }
+  .tipos-pop-head { display:flex; align-items:center; justify-content:space-between; padding:2px 4px 8px; font-size:0.78rem; color:var(--muted); font-weight:700; }
+  .tipos-pop-limpiar { background:transparent; border:1px solid rgba(255,255,255,0.2); color:var(--text); border-radius:6px; padding:2px 10px; cursor:pointer; font-size:0.72rem; font-family:inherit; }
+  .tipos-pop-limpiar:hover { background:rgba(255,255,255,0.1); }
+  .tipos-pop-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .tipos-opt { display:flex; align-items:center; gap:7px; padding:4px 8px 4px 5px; background:#2b2e42; border:2px solid transparent; border-radius:8px; color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer; text-align:left; font-family:inherit; position:relative; }
+  .tipos-opt img { width:24px; height:24px; object-fit:contain; flex-shrink:0; }
+  .tipos-opt:hover { background:#373b55; }
+  .tipos-opt.sel { border-color:var(--yellow); background:#3a3f5c; }
+  .tipos-opt-n { margin-left:auto; min-width:16px; height:16px; border-radius:50%; background:var(--yellow); color:#000; font-size:0.66rem; display:none; align-items:center; justify-content:center; }
+  .tipos-opt.sel .tipos-opt-n { display:inline-flex; }
+</style>
 </head>
 <body>
 
@@ -4129,6 +4154,7 @@
               <th style="text-align:center"><input type="checkbox" class="table-select-all-th" onchange="toggleSelectAllRows(this.checked)"></th>
               <th>#</th>
               <th>Pokémon</th>
+              <th>Tipos</th>
               <th>Naturaleza</th>
               <th>Habilidad</th>
               <th>Objeto</th>
@@ -4163,6 +4189,7 @@
               <th style="text-align:center"><input type="checkbox" class="table-select-all-th" onchange="toggleSelectAllRows(this.checked)"></th>
               <th>#</th>
               <th>Pokémon</th>
+              <th>Tipos</th>
               <th>Nivel — Liga Super</th>
               <th>Nivel — Liga Ultra</th>
               <th>Nivel — Liga Master</th>
@@ -5567,6 +5594,10 @@ const TRADUCCIONES_NOMBRES = {
 // nombre. Se guarda acá, en localStorage y Firestore, y tiene la prioridad
 // más alta de las tres formas de traducción.
 let NOMBRES_MOSTRAR = {};
+// Tipos de cada Pokémon (1 a 3), editables desde Datos → columna «Tipos» y mostrados en Consulta bajo el nombre:
+// { 'charizard': ['Fuego','Volador'], ... }. Se guardan en localStorage y en el documento 'config' de Firestore.
+let TIPOS_POKEMON = {};
+const TIPOS_POKEMON_MAX = 3;
 // Tamaño con que se muestra cada GIF propio: { 'pikachu': 1.2, ... } (1 = 100 %). Se edita desde
 // Datos → «📋 Lista de GIF» y se sincroniza con la nube para que todos lo vean igual.
 let GIF_ESCALAS = {};
@@ -5591,6 +5622,114 @@ function setNombreMostrarGuardado(nombreReal, nombreMostrar) {
   if (valor) NOMBRES_MOSTRAR[clave] = valor;
   else delete NOMBRES_MOSTRAR[clave];
   persistAll();
+}
+
+
+// ── TIPOS DEL POKÉMON (Consulta + desplegable en Datos) ──────────────────────
+function getTiposPokemon(nombre) {
+  const v = TIPOS_POKEMON[claveNombre(nombre)];
+  if (!Array.isArray(v)) return [];
+  return v.filter((k, i) => TIPOS.some(t => t.key === k) && v.indexOf(k) === i).slice(0, TIPOS_POKEMON_MAX);
+}
+function setTiposPokemon(nombre, claves) {
+  const clave = claveNombre(nombre);
+  if (!clave) return;
+  const limpio = [...new Set(claves)].filter(k => TIPOS.some(t => t.key === k)).slice(0, TIPOS_POKEMON_MAX);
+  if (limpio.length) TIPOS_POKEMON[clave] = limpio; else delete TIPOS_POKEMON[clave];
+  autoguardarDatos('config');
+}
+function tipoPillHTML(key) {
+  const t = TIPOS.find(x => x.key === key);
+  if (!t) return '';
+  return `<span class="tipo-pill"><img src="${TIPO_ICONS[key]}" alt="" draggable="false"><span>${t.nombre}</span></span>`;
+}
+function tiposPokemonHTML(nombre) {
+  const ks = getTiposPokemon(nombre);
+  return ks.length ? `<div class="pokemon-tipos">${ks.map(tipoPillHTML).join('')}</div>` : '';
+}
+function tiposBtnInner(nombre) {
+  const ks = getTiposPokemon(nombre);
+  return (ks.length ? ks.map(tipoPillHTML).join('') : '<span class="tipos-vacio">Elegir tipos</span>') + '<span class="tipos-caret">▾</span>';
+}
+function tiposCeldaHTML(name) {
+  return `<td class="tipos-td"><button type="button" class="tipos-btn" data-pokemon="${esc(name)}" onclick="abrirTiposPopover(this)" title="Elegir los tipos (1 a 3)">${tiposBtnInner(name)}</button></td>`;
+}
+function refrescarBotonesTipos(nombre) {
+  document.querySelectorAll('.tipos-btn').forEach(b => { if (b.dataset.pokemon === nombre) b.innerHTML = tiposBtnInner(nombre); });
+}
+let _tiposPop = null, _tiposPopBtn = null;
+function cerrarTiposPopover() {
+  if (_tiposPop) _tiposPop.remove();
+  _tiposPop = null; _tiposPopBtn = null;
+  document.removeEventListener('mousedown', _tiposPopFuera, true);
+  document.removeEventListener('keydown', _tiposPopTecla, true);
+  window.removeEventListener('resize', cerrarTiposPopover);
+  document.removeEventListener('scroll', _tiposPopScroll, true);
+}
+function _tiposPopFuera(e) {
+  if (_tiposPop && !_tiposPop.contains(e.target) && !(_tiposPopBtn && _tiposPopBtn.contains(e.target))) cerrarTiposPopover();
+}
+function _tiposPopTecla(e) { if (e.key === 'Escape') cerrarTiposPopover(); }
+function _tiposPopScroll(e) { if (_tiposPop && !_tiposPop.contains(e.target)) cerrarTiposPopover(); }
+function abrirTiposPopover(btn) {
+  if (_tiposPopBtn === btn) { cerrarTiposPopover(); return; }
+  cerrarTiposPopover();
+  const nombre = btn.dataset.pokemon;
+  const pop = document.createElement('div');
+  pop.className = 'tipos-pop';
+  const ordenados = [...TIPOS].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  pop.innerHTML = `<div class="tipos-pop-head"><span class="tipos-pop-count"></span><button type="button" class="tipos-pop-limpiar">Limpiar</button></div>
+    <div class="tipos-pop-grid">${ordenados.map(t => `<button type="button" class="tipos-opt" data-key="${t.key}"><img src="${TIPO_ICONS[t.key]}" alt="" draggable="false"><span>${t.nombre}</span><b class="tipos-opt-n"></b></button>`).join('')}</div>`;
+  const pintar = () => {
+    const ks = getTiposPokemon(nombre);
+    pop.querySelector('.tipos-pop-count').textContent = `Tipos: ${ks.length} de ${TIPOS_POKEMON_MAX}`;
+    pop.querySelectorAll('.tipos-opt').forEach(o => {
+      const i = ks.indexOf(o.dataset.key);
+      o.classList.toggle('sel', i >= 0);
+      o.querySelector('.tipos-opt-n').textContent = i >= 0 ? String(i + 1) : '';
+    });
+  };
+  pop.addEventListener('click', e => {
+    const o = e.target.closest('.tipos-opt');
+    if (o) {
+      const ks = getTiposPokemon(nombre);
+      const i = ks.indexOf(o.dataset.key);
+      if (i >= 0) ks.splice(i, 1);
+      else if (ks.length >= TIPOS_POKEMON_MAX) { showToast(`⚠️ Máximo ${TIPOS_POKEMON_MAX} tipos`, true); return; }
+      else ks.push(o.dataset.key);
+      setTiposPokemon(nombre, ks);
+    } else if (e.target.closest('.tipos-pop-limpiar')) {
+      setTiposPokemon(nombre, []);
+    } else return;
+    pintar();
+    refrescarBotonesTipos(nombre);
+  });
+  document.body.appendChild(pop);
+  pintar();
+  const r = btn.getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = Math.min(Math.max(8, r.left), window.innerWidth - pw - 8);
+  let top = r.bottom + 4;
+  if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 4);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  _tiposPop = pop; _tiposPopBtn = btn;
+  document.addEventListener('mousedown', _tiposPopFuera, true);
+  document.addEventListener('keydown', _tiposPopTecla, true);
+  window.addEventListener('resize', cerrarTiposPopover);
+  document.addEventListener('scroll', _tiposPopScroll, true);
+}
+// Si un Pokémon se renombra o se borra de todos los modos, sus tipos lo siguen / se limpian.
+function moverTiposPokemon(viejo, nuevo) {
+  const cv = claveNombre(viejo), cn = claveNombre(nuevo);
+  if (cv === cn || !TIPOS_POKEMON[cv]) return;
+  if (!TIPOS_POKEMON[cn]) TIPOS_POKEMON[cn] = TIPOS_POKEMON[cv];
+  setTimeout(() => limpiarTiposHuerfanos(viejo), 0);   // la lista se actualiza justo después
+}
+function limpiarTiposHuerfanos(nombre) {
+  const c = claveNombre(nombre);
+  const sigue = Object.values(POKEMON_LISTS).some(l => Array.isArray(l) && l.some(n => claveNombre(n) === c));
+  if (!sigue) delete TIPOS_POKEMON[c];
 }
 
 // ── VARIANTE "OSCURO" (Pokémon Sombra de GO) ─────────────────────────────
@@ -7521,6 +7660,7 @@ ${filaMov('Movimiento rápido', d.movRapido, d.tipoRapido, d.legacyRapido, d.alt
     <div class="result-lateral">
       <div class="result-item pokemon-name pokemon-panel">
         <div class="pokemon-panel-titulo">${esc(traducirNombrePokemon(name))}</div>
+        ${tiposPokemonHTML(name)}
         <div class="pokemon-panel-body">
           <span class="pokemon-sprite-wrap" style="position:relative;display:inline-flex;align-items:center">
             <img id="poke-sprite" class="pokemon-sprite" src="" alt="" style="display:none">
@@ -8100,6 +8240,9 @@ try {
 } catch (e) {}
 try {
   Object.assign(NOMBRES_MOSTRAR, JSON.parse(localStorage.getItem('nombresMostrar') || '{}'));
+} catch (e) {}
+try {
+  Object.assign(TIPOS_POKEMON, JSON.parse(localStorage.getItem('tiposPokemon') || '{}'));
 } catch (e) {}
 try {
   Object.assign(GIF_ESCALAS, JSON.parse(localStorage.getItem('gifEscalas') || '{}'));
@@ -10678,6 +10821,7 @@ function persistLocalOnly() {
   localStorage.setItem('pokemonDataExpansiones', JSON.stringify(EXPANSIONES_SUGERIDAS.tcg));
   localStorage.setItem('modosEnReparacion', JSON.stringify(modosEnReparacion));
   localStorage.setItem('nombresMostrar', JSON.stringify(NOMBRES_MOSTRAR));
+  localStorage.setItem('tiposPokemon', JSON.stringify(TIPOS_POKEMON));
   localStorage.setItem('gifEscalas', JSON.stringify(GIF_ESCALAS));
   localStorage.setItem('nombresExpansiones', JSON.stringify(NOMBRES_EXPANSIONES));
   localStorage.setItem('pokemonLigaOrderGO', JSON.stringify(ligaOrder));
@@ -10757,6 +10901,8 @@ function applyConfigDoc(doc) {
   if (typeof doc.truequesEnReparacion === 'boolean') modosEnReparacion.trueques = doc.truequesEnReparacion;
   const nombresMostrar = parseSnapField(doc.nombresMostrar);
   if (nombresMostrar && typeof nombresMostrar === 'object') NOMBRES_MOSTRAR = nombresMostrar;
+  const tiposPokemon = parseSnapField(doc.tiposPokemon);
+  if (tiposPokemon && typeof tiposPokemon === 'object' && !Array.isArray(tiposPokemon)) TIPOS_POKEMON = tiposPokemon;
   const gifEscalas = parseSnapField(doc.gifEscalas);
   if (gifEscalas && typeof gifEscalas === 'object' && !Array.isArray(gifEscalas)) GIF_ESCALAS = gifEscalas;
   const nombresExp = parseSnapField(doc.nombresExpansiones);
@@ -10821,7 +10967,7 @@ function payloadsFirestore() {
     tcg: { list: JSON.stringify(POKEMON_LISTS.tcg), tcg: JSON.stringify(dataTCG), enReparacion: !!modosEnReparacion.tcg },
     mazos: { mazos: JSON.stringify(dataMazos) },
     expansiones: { expansiones: JSON.stringify(EXPANSIONES_SUGERIDAS.tcg) },
-    config: { torneosEnReparacion: !!modosEnReparacion.torneos, truequesEnReparacion: !!modosEnReparacion.trueques, nombresMostrar: JSON.stringify(NOMBRES_MOSTRAR), gifEscalas: JSON.stringify(GIF_ESCALAS), nombresExpansiones: JSON.stringify(NOMBRES_EXPANSIONES) }
+    config: { torneosEnReparacion: !!modosEnReparacion.torneos, truequesEnReparacion: !!modosEnReparacion.trueques, nombresMostrar: JSON.stringify(NOMBRES_MOSTRAR), tiposPokemon: JSON.stringify(TIPOS_POKEMON), gifEscalas: JSON.stringify(GIF_ESCALAS), nombresExpansiones: JSON.stringify(NOMBRES_EXPANSIONES) }
   };
 }
 
@@ -11132,6 +11278,7 @@ function renderTableChampions() {
       <td style="text-align:center"><input type="checkbox" class="row-select-cb" value="${esc(name)}" onchange="updateBulkDeleteUI()"></td>
       <td style="color:var(--muted);font-size:0.8rem">${i+1}</td>
       <td class="name-cell-td"><input class="editable-cell name-cell" data-original-name="${esc(name)}" value="${esc(name)}" placeholder="Nombre"><button type="button" class="btn-nombre-mostrar" title="Nombre a mostrar en Consulta" onclick="editarNombreMostrar('${esc(name).replace(/'/g,"\\'")}')">🈂️</button></td>
+      ${tiposCeldaHTML(name)}
       <td><input class="editable-cell nature-input" list="suggest-champions-naturaleza" data-pokemon="${esc(name)}" data-field="naturaleza" value="${esc(d.naturaleza)}" placeholder="Ej: Jolly"></td>
       <td><input class="editable-cell habilidad-input" list="suggest-champions-habilidad" data-pokemon="${esc(name)}" data-field="habilidad" value="${esc(d.habilidad || '')}" placeholder="Ej: Intimidación" autocomplete="off"></td>
       <td>
@@ -11216,6 +11363,7 @@ function renderTableGO() {
       <td style="text-align:center"><input type="checkbox" class="row-select-cb" value="${esc(name)}" onchange="updateBulkDeleteUI()"></td>
       <td style="color:var(--muted);font-size:0.8rem">${i+1}</td>
       <td class="name-cell-td"><input class="editable-cell name-cell" data-original-name="${esc(name)}" value="${esc(name)}" placeholder="Nombre"><button type="button" class="btn-nombre-mostrar" title="Nombre a mostrar en Consulta" onclick="editarNombreMostrar('${esc(name).replace(/'/g,"\\'")}')">🈂️</button></td>
+      ${tiposCeldaHTML(name)}
       <td><input class="editable-cell nivel-input" data-pokemon="${esc(name)}" data-field="nivelSuper" value="${esc(d.nivelSuper)}" placeholder="Ej: 24.5" inputmode="decimal" maxlength="5" autocomplete="off"></td>
       <td><input class="editable-cell nivel-input" data-pokemon="${esc(name)}" data-field="nivelUltra" value="${esc(d.nivelUltra)}" placeholder="Ej: 40" inputmode="decimal" maxlength="5" autocomplete="off"></td>
       <td><input class="editable-cell nivel-input" data-pokemon="${esc(name)}" data-field="nivelMaster" value="${esc(d.nivelMaster)}" placeholder="Ej: 50" inputmode="decimal" maxlength="5" autocomplete="off"></td>
@@ -13683,6 +13831,7 @@ function renamePokemonEntry(oldName, newNameRaw) {
 
   data[newName] = data[oldName] || emptyByMode[mode]();
   delete data[oldName];
+  moverTiposPokemon(oldName, newName);
   if (mode === 'champions') {
     dataChampionsDoubles[newName] = dataChampionsDoubles[oldName] || EMPTY_CHAMPIONS();
     delete dataChampionsDoubles[oldName];
@@ -14023,6 +14172,7 @@ function confirmBulkDelete() {
 // Aplica la eliminación de un Pokémon sobre los datos en memoria (sin persistir ni avisar);
 // la reutilizan tanto el borrado individual como el borrado masivo.
 function deletePokemonEntry(name, mode) {
+  setTimeout(() => limpiarTiposHuerfanos(name), 0);   // tras sacarlo de la lista, si ya no está en ningún modo se borran sus tipos
   if (mode === 'champions') { delete dataChampions[name]; delete dataChampionsDoubles[name]; }
   else if (mode === 'go') delete dataGO[name];
   else if (mode === 'tcg') {
